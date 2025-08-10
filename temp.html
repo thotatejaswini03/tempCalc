@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Temperature Converter</title>
+  <style>
+    :root {
+      --bg:#1f2230;
+      --card:#2a2d44;
+      --muted:#9aa0b0;
+      --radius:12px;
+      --shadow:0 20px 60px rgba(0,0,0,0.35);
+      font-family: system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+      color:#f0f4f8;
+    }
+    *{box-sizing:border-box;}
+    body {
+      margin:0;
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(135deg,#0f1021 0%, #1f2230 80%);
+      padding:1rem;
+    }
+    .card {
+      background: var(--card);
+      padding:1.75rem 2rem;
+      border-radius: var(--radius);
+      width:100%;
+      max-width:480px;
+      position:relative;
+      box-shadow: var(--shadow);
+    }
+    h1 {
+      margin:0 0 0.5rem;
+      font-size:1.75rem;
+      letter-spacing:0.5px;
+    }
+    .row {
+      display:flex;
+      gap:1rem;
+      flex-wrap:wrap;
+      margin-bottom:1rem;
+    }
+    .group {
+      flex:1 1 120px;
+      display:flex;
+      flex-direction:column;
+      gap:4px;
+    }
+    label {
+      font-size:0.65rem;
+      text-transform:uppercase;
+      letter-spacing:1px;
+      margin-bottom:4px;
+    }
+    input, select {
+      padding:0.65rem 0.75rem;
+      border-radius:8px;
+      border:none;
+      font-size:1rem;
+      outline:none;
+      background:#1f243f;
+      color:#f0f4f8;
+    }
+    .buttons {
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:6px;
+    }
+    button {
+      padding:0.65rem 1rem;
+      border:none;
+      border-radius:8px;
+      cursor:pointer;
+      font-weight:600;
+      flex:1;
+      background:#5c6ac4;
+      color:#fff;
+      transition:filter .2s;
+    }
+    button:disabled {
+      opacity:.5;
+      cursor:not-allowed;
+    }
+    button:hover:not(:disabled){
+      filter:brightness(1.1);
+    }
+    .output {
+      background:#181c37;
+      padding:1rem;
+      border-radius:8px;
+      margin-top:1rem;
+      display:flex;
+      justify-content: space-between;
+      align-items:center;
+      flex-wrap:wrap;
+      gap:8px;
+      font-size:1rem;
+    }
+    .result {
+      flex:1;
+      min-width:160px;
+    }
+    .small {
+      font-size:0.75rem;
+      color: var(--muted);
+    }
+    .error {
+      margin-top:6px;
+      color:#ff6b6b;
+      font-size:0.85rem;
+    }
+    .footnote {
+      margin-top:12px;
+      font-size:0.65rem;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="card" aria-label="Temperature converter">
+    <h1>Temperature Converter</h1>
+    <div class="row">
+      <div class="group">
+        <label for="inputValue">Input Value</label>
+        <input type="number" id="inputValue" placeholder="e.g., 100" aria-label="Input temperature value" />
+      </div>
+      <div class="group">
+        <label for="fromScale">From</label>
+        <select id="fromScale" aria-label="Input scale">
+          <option value="c">Celsius (°C)</option>
+          <option value="f">Fahrenheit (°F)</option>
+          <option value="k">Kelvin (K)</option>
+        </select>
+      </div>
+      <div class="group">
+        <label for="toScale">To</label>
+        <select id="toScale" aria-label="Output scale">
+          <option value="f">Fahrenheit (°F)</option>
+          <option value="c">Celsius (°C)</option>
+          <option value="k">Kelvin (K)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="buttons">
+      <button id="convertBtn">Convert</button>
+      <button id="swapBtn" title="Swap from/to">Swap ↕</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+
+    <div id="error" class="error" aria-live="polite" style="display:none;"></div>
+
+    <div class="output" aria-label="Conversion result">
+      <div class="result">
+        <div><strong>Input:</strong> <span id="displayInput">—</span></div>
+      </div>
+      <div class="result">
+        <div><strong>Output:</strong> <span id="displayOutput">—</span></div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      Note: Absolute zero is -273.15°C, -459.67°F, 0 K. Values below that are invalid.
+    </div>
+  </div>
+
+  <script>
+    const inputEl = document.getElementById('inputValue');
+    const fromEl = document.getElementById('fromScale');
+    const toEl = document.getElementById('toScale');
+    const convertBtn = document.getElementById('convertBtn');
+    const swapBtn = document.getElementById('swapBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const displayInput = document.getElementById('displayInput');
+    const displayOutput = document.getElementById('displayOutput');
+    const errorEl = document.getElementById('error');
+
+    function showError(msg) {
+      errorEl.textContent = msg;
+      errorEl.style.display = 'block';
+    }
+    function clearError() {
+      errorEl.textContent = '';
+      errorEl.style.display = 'none';
+    }
+
+    function round(value) {
+      // round to 2 decimal places, remove trailing zeros
+      return parseFloat(value.toFixed(2));
+    }
+
+    function convert(value, from, to) {
+      // first normalize to Celsius
+      let celsius;
+      if (from === 'c') {
+        celsius = value;
+      } else if (from === 'f') {
+        celsius = (value - 32) * 5 / 9;
+      } else if (from === 'k') {
+        celsius = value - 273.15;
+      } else {
+        throw new Error('Unsupported from scale');
+      }
+
+      // check absolute zero in Celsius
+      if (celsius < -273.15 - 1e-9) {
+        return { error: 'Input is below absolute zero.' };
+      }
+
+      let result;
+      if (to === 'c') {
+        result = celsius;
+      } else if (to === 'f') {
+        result = (celsius * 9 / 5) + 32;
+      } else if (to === 'k') {
+        result = celsius + 273.15;
+      } else {
+        throw new Error('Unsupported to scale');
+      }
+
+      // Additional validation: if output is below absolute zero (shouldn't happen)
+      if (to === 'k' && result < 0 - 1e-9) {
+        return { error: 'Result is below absolute zero.' };
+      }
+      if (to === 'f' && result < -459.67 - 1e-9) {
+        return { error: 'Result is below absolute zero.' };
+      }
+
+      return { value: result };
+    }
+
+    function scaleLabel(scale) {
+      if (scale === 'c') return '°C';
+      if (scale === 'f') return '°F';
+      if (scale === 'k') return 'K';
+      return '';
+    }
+
+    convertBtn.addEventListener('click', () => {
+      clearError();
+      const raw = inputEl.value.trim();
+      if (raw === '') {
+        showError('Please enter a temperature value.');
+        return;
+      }
+      const num = Number(raw);
+      if (Number.isNaN(num)) {
+        showError('Invalid number.');
+        return;
+      }
+      const from = fromEl.value;
+      const to = toEl.value;
+      if (from === to) {
+        showError('Select different scales to convert.');
+        return;
+      }
+      const { value, error } = convert(num, from, to);
+      if (error) {
+        showError(error);
+        displayInput.textContent = '—';
+        displayOutput.textContent = '—';
+        return;
+      }
+      displayInput.textContent = `${round(num)} ${scaleLabel(from)}`;
+      displayOutput.textContent = `${round(value)} ${scaleLabel(to)}`;
+    });
+
+    swapBtn.addEventListener('click', () => {
+      clearError();
+      const prevFrom = fromEl.value;
+      fromEl.value = toEl.value;
+      toEl.value = prevFrom;
+      // swap displayed if already converted
+      const inText = displayInput.textContent;
+      const outText = displayOutput.textContent;
+      displayInput.textContent = outText;
+      displayOutput.textContent = inText;
+    });
+
+    clearBtn.addEventListener('click', () => {
+      clearError();
+      inputEl.value = '';
+      displayInput.textContent = '—';
+      displayOutput.textContent = '—';
+    });
+
+    // allow Enter key to trigger conversion
+    inputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') convertBtn.click();
+    });
+  </script>
+</body>
+</html>
